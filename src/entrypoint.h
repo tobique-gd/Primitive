@@ -3,11 +3,15 @@
 #include "core/application.h"
 
 namespace Primitive {
-    extern Application* create_application();
-}
+    extern Application* create_application(int argc, char** argv);
+    }
 
-int main() {
-    Primitive::Application* app = Primitive::create_application();
+int main(int argc, char** argv)
+{
+    std::unique_ptr<Primitive::Application> app(
+        Primitive::create_application(argc, argv)
+    );
+
     app->run();
-    delete app;
+    return 0;
 }

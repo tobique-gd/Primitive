@@ -1,7 +1,9 @@
 #include "core/project/project_manager.h"
 #include "core/events/window_events.h"
+#include "core/log/log.h"
 #include "editor/import/resource_importer_scene.h"
 
+#include <iostream>
 #include <memory>
 #include <system_error>
 #include <utility>
@@ -64,7 +66,7 @@ namespace Primitive
         if (m_event_dispatcher)
         {
             m_event_dispatcher->dispatch_event(
-                std::make_shared<WindowResizeEvent>(1280, 720)
+                std::make_shared<WindowResizeEvent>(0, 0) // unused params since it maximises after opening
             );
         }
 
