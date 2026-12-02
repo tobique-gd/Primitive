@@ -56,6 +56,8 @@ source_files = [
     'src/scene/main/node.cpp',
     'src/scene/3d/node_3d.cpp',
     'src/scene/3d/camera_3d.cpp',
+    'src/scene/3d/visual_instance_3d.cpp',
+    'src/scene/3d/geometry_instance_3d.cpp',
     'src/scene/main/viewport.cpp',
 
 

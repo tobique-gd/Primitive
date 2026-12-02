@@ -54,4 +54,9 @@ void Camera3D::_exit_tree() {
     Node3D::_exit_tree();
 }
 
+void Camera3D::collect_properties(PropertyList& out) {
+    Node3D::collect_properties(out);
+
+}
+
 }

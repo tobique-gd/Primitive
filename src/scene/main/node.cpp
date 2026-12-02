@@ -18,6 +18,10 @@ Node* Node::add_child(std::unique_ptr<Node> child) {
     return raw;
 }
 
+void Node::collect_properties(PropertyList& out) {
+    out.add("name", &m_name, PropertyList::Type::String);
+}
+
 bool Node::remove_child(Node* child) {
     auto it = std::find_if(m_children.begin(), m_children.end(),
         [child](const std::unique_ptr<Node>& c) { return c.get() == child; });

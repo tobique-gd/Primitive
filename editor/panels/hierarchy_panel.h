@@ -20,6 +20,7 @@ namespace Primitive
             std::shared_ptr<ProjectManager> m_project_manager;
             std::shared_ptr<EditorState> m_editor_state;
 
-            void render_node(Node* node);
+            void render_node(Node *node);
+            void add_node_to_scene(std::unique_ptr<Node> node);
     };
 }

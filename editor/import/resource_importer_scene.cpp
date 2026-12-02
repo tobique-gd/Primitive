@@ -2,7 +2,7 @@
 #include "assimp/mesh.h"
 
 #include "glm/ext/vector_float3.hpp"
-#include "scene/3d/geometry_instance.h"
+#include "scene/3d/geometry_instance_3d.h"
 #include "scene/resources/3d/aabb.h"
 #include "scene/resources/3d/mesh.h"
 #include "systems/rendering/include/formats.h"
@@ -64,7 +64,7 @@ namespace Primitive {
             extract_vertices(mesh, vertices);
             extract_indices(mesh, indices);
 
-            auto geo_instance = std::make_unique<GeometryInstance>();
+            auto geo_instance = std::make_unique<GeometryInstance3D>();
             geo_instance->mesh = build_meshlets(vertices, indices);
             geo_instance->aabb = compute_aabb_from_mesh(geo_instance->mesh);
 

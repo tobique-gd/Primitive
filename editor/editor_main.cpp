@@ -2,6 +2,7 @@
 #include "core/layers/render_layer.h"
 
 #include "entrypoint.h"
+#include "editor/node_registration.cpp"
 
 namespace Primitive {
     class Editor : public Application
@@ -10,6 +11,8 @@ namespace Primitive {
         Editor(int argc, char** argv)
             : Application(argc, argv)
         {
+            register_node_types();
+
             _layer_stack->push_layer(
                 std::make_shared<RenderLayer>(_renderer, _project_manager)
             );

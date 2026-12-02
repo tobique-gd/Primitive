@@ -12,6 +12,7 @@ namespace Primitive {
         return m_root->add_child(std::move(node));
     }
 
+
     bool Scene::destroy_node(Node* node) {
         if (!node || node == m_root.get())
             return false;

@@ -17,3 +17,25 @@ glm::mat4x4 Node3D::get_global_transform() const {
     }
     return get_transform();
 }
+
+void Node3D::collect_properties(PropertyList& out) {
+    Node::collect_properties(out);
+
+    out.add(
+        "position",
+        &position,
+        PropertyList::Type::Vec3
+    );
+
+    out.add(
+        "rotation",
+        &rotation,
+        PropertyList::Type::Vec3
+    );
+
+    out.add(
+        "scale",
+        &scale,
+        PropertyList::Type::Vec3
+    );
+}

@@ -36,7 +36,7 @@
 #include "systems/rendering/render_viewport.h"
 #include "systems/rendering/passes/sky_pass.h"
 #include "systems/rendering/rendering_system.h"
-#include "scene/3d/geometry_instance.h"
+#include "scene/3d/geometry_instance_3d.h"
 
 
 /* #include "editor/ui/ui_context.h" */
@@ -375,7 +375,7 @@ namespace Primitive {
             for (const auto& child_ptr : nodes) {
                 Node* node = child_ptr.get();
 
-                if (auto* geo_node = dynamic_cast<GeometryInstance*>(node)) {
+                if (auto* geo_node = dynamic_cast<GeometryInstance3D*>(node)) {
                     auto mesh = std::make_shared<Mesh>(geo_node->mesh);
 
                     create_instance(mesh, geo_node->get_transform());

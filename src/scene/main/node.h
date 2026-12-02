@@ -1,6 +1,7 @@
 #pragma once
 
 #include "core/guid.h"
+#include "scene/property_list.h"
 
 #include <memory>
 #include <string>
@@ -29,6 +30,9 @@ public:
     void start_tree();
     void stop_tree();
 
+    virtual const char* get_class_name() const { return "Node"; }
+    virtual void collect_properties(PropertyList& out);
+
 protected:
     virtual void _enter_tree() {}
     virtual void _exit_tree() {}
@@ -43,3 +47,5 @@ private:
     std::vector<std::unique_ptr<Node>> m_children;
     bool m_in_tree = false;
 };
+
+#define PRIMITIVE_NODE(Self, Parent) const char* get_class_name() const override { return #Self; } void collect_properties(PropertyList& out) override;

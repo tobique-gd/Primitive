@@ -107,7 +107,7 @@ namespace Primitive {
             colors[ImGuiCol_HeaderHovered] = UIColors::panel_hover;
             colors[ImGuiCol_HeaderActive] = UIColors::selection;
 
-            colors[ImGuiCol_Separator] = ImVec4(1, 0, 1, 1);
+            colors[ImGuiCol_Separator] = UIColors::separator;
             colors[ImGuiCol_SeparatorHovered] = UIColors::accent;
             colors[ImGuiCol_SeparatorActive] = UIColors::accent_hover;
 

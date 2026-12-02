@@ -5,6 +5,7 @@
 
 class Node3D : public Node {
     public:
+        PRIMITIVE_NODE(Node3D, Node)
         explicit Node3D(const std::string& name = "Node3D") : Node(name) {}
 
         glm::vec3 position = glm::vec3(0.0f, 0.0f, 0.0f);
@@ -13,4 +14,5 @@ class Node3D : public Node {
 
         glm::mat4x4 get_transform() const;
         glm::mat4x4 get_global_transform() const;
+
 };

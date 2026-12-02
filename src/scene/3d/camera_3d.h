@@ -9,6 +9,7 @@ class Viewport;
 
 class Camera3D : public Node3D {
 public:
+    PRIMITIVE_NODE(Camera3D, Node3D)
     enum class Projection { Perspective, Orthogonal };
 
     Camera3D() : Node3D("Camera3D") {}
