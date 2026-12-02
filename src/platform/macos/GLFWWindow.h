@@ -55,5 +55,8 @@ namespace Primitive {
         int m_windowed_height = 0;
 
         FramebufferSizeCallback m_resize_callback;
+
+        void set_resizable(bool enabled) override;
+        void set_size(int width, int height) override;
     };
 }

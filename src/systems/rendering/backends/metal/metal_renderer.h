@@ -2,10 +2,14 @@
 
 #include <QuartzCore/CAMetalLayer.hpp>
 #include <memory>
+#include <shared_mutex>
 
 
+#include "core/guid.h"
+#include "core/project/project_manager.h"
 #include "drivers/metal/metal_device.h"
 #include "imgui.h"
+#include "scene/scene.h"
 #include "systems/display/iwindow.h"
 #include "systems/rendering/render_viewport.h"
 #include "systems/rendering/rendering_system.h"
@@ -56,14 +60,16 @@ namespace Primitive {
         void destroy_viewport(RenderViewportID id) override;
         void viewport_set_size(RenderViewportID id, glm::ivec2 size) override;
         void viewport_set_view(RenderViewportID id, const RenderView& view) override;
-        std::shared_ptr<Texture2D> viewport_get_texture(RenderViewportID id) override;
+        std::shared_ptr<Texture2D>
+        viewport_get_texture(RenderViewportID id) override;
+        void reload_shaders();
+        void reload_scene(std::shared_ptr<ProjectManager> project_maanger);
 
     private:
         void init_device();
-
+        void refresh_pipelines();
         void create_cube();
 
-        void create_default_library();
         void create_command_queue();
         void create_buffers();
 
@@ -75,5 +81,11 @@ namespace Primitive {
         Impl* metal_backend = nullptr;
 
         std::shared_ptr<GPUMesh> get_or_upload_mesh(Mesh &mesh);
+
+        std::shared_ptr<ProjectManager> project_manager;
+        GUID m_opend_scene_guid;
+
+
+
     };
 }

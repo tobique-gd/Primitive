@@ -32,6 +32,7 @@
 #include "systems/rendering/frame_graph/render_graph.h"
 #include "systems/rendering/include/render_view.h"
 #include "systems/rendering/passes/scene_render_pass.h"
+#include "systems/rendering/pipeline_cache.h"
 #include "systems/rendering/render_viewport.h"
 #include "systems/rendering/passes/sky_pass.h"
 #include "systems/rendering/rendering_system.h"
@@ -59,6 +60,8 @@
 #include <vector>
 
 namespace Primitive {
+
+
     struct MetalRenderer::Impl {
         MTL::Device* raw_metal_device = nullptr;
         std::unique_ptr<IDevice> rhi_device;
@@ -110,6 +113,12 @@ namespace Primitive {
 
         std::function<void(void*, void*)> overlay_callback;
         std::unique_ptr<RenderGraph> render_graph;
+
+        std::unique_ptr<PipelineCache> pipelines;
+        PipelineHandle scene_pipeline = kInvalidPipeline;
+        PipelineHandle sky_pipeline = kInvalidPipeline;
+        double last_shader_check = 0.0;
+        bool hot_reload = true;
 
     };
 
@@ -283,8 +292,9 @@ namespace Primitive {
     }
 
 
-    void MetalRenderer::init(IWindow& window, std::shared_ptr<ProjectManager> project_manager)
+    void MetalRenderer::init(IWindow& window, std::shared_ptr<ProjectManager> project_manager_s)
     {
+        project_manager = project_manager_s;
         init_device();
         metal_backend->shaders = std::make_unique<ShaderManager>(metal_backend->raw_metal_device);
         glm::ivec2 size = window.get_frame_buffer_size();
@@ -298,72 +308,10 @@ namespace Primitive {
         metal_backend->swapchain = std::make_unique<MetalSwapchain>( metal_backend->raw_metal_device, desc);
 
         create_buffers();
-
-        EditorSceneFormatImporter imp = EditorSceneFormatImporter(project_manager);
-        std::filesystem::path p = std::filesystem::path("assets/models/stanford_dragon_split_4.glb");
-        GUID s = imp.import_scene(p);
-
-        project_manager->get_scene_manager()->set_open_scene_guid(s);
-
-        auto scene = project_manager->get_scene_manager()->get_open_scene();
-        if (scene) {
-            const auto& nodes = scene->get_root()->get_children();
-            for (const auto& child_ptr : nodes) {
-                Node* node = child_ptr.get();
-
-                if (auto geo_node = dynamic_cast<GeometryInstance*>(node)) {
-                    auto mesh = std::make_shared<Mesh>(geo_node->mesh);
-                    const glm::mat4x4 transform = geo_node->get_transform();
-                    MetalRenderer::create_instance(mesh, transform);
-
-                }
-            }
-        }
+        reload_scene(project_manager);
 
         create_cube();
         create_command_queue();
-
-
-        auto& shaders = *metal_backend->shaders;
-        const std::string dir = "src/systems/rendering/shaders/";
-
-        auto task_shader = shaders.get(dir + "forward_3d.task.glsl");
-        auto mesh_shader = shaders.get(dir + "forward_3d.mesh.glsl");
-        auto scene_frag = shaders.get(dir + "forward_3d.frag.glsl");
-        auto sky_vert = shaders.get(dir + "sky_3d.vert.glsl");
-        auto sky_frag = shaders.get(dir + "sky_3d.frag.glsl");
-
-        if (!task_shader || !mesh_shader || !scene_frag || !sky_vert || !sky_frag) {
-            std::cerr << "Required shaders failed to compile: " << shaders.last_error() << std::endl;
-            std::exit(-1);
-        }
-
-        RenderPipelineDesc pso_desc{};
-        pso_desc.mesh_shader = mesh_shader->function();
-        pso_desc.task_shader = task_shader->function();
-        pso_desc.fragment_shader = scene_frag->function();
-        pso_desc.color_format = static_cast<MTL::PixelFormat>(metal_backend->swapchain->get_color_format());
-        pso_desc.depth_format = MTL::PixelFormatDepth32Float;
-        pso_desc.sample_count = metal_backend->sample_count;
-        pso_desc.depth_stencil.depth_write_enable = true;
-        pso_desc.rasterizer.cull_mode = CullMode::Back;
-        pso_desc.pipeline_type = PipelineType::Mesh;
-
-        auto pso = metal_backend->rhi_device->create_pipeline_state(pso_desc);
-
-        metal_backend->m_scene_render_pass = std::make_unique<SceneRenderPass>(pso);
-
-        RenderPipelineDesc pso_desc2{};
-        pso_desc2.vertex_shader = sky_vert->function();
-        pso_desc2.fragment_shader = sky_frag->function();
-        pso_desc2.color_format = static_cast<MTL::PixelFormat>(metal_backend->swapchain->get_color_format());
-        pso_desc2.depth_format = MTL::PixelFormatDepth32Float;
-        pso_desc2.sample_count = metal_backend->sample_count;
-        pso_desc2.depth_stencil.depth_write_enable = false;
-        pso_desc2.rasterizer.cull_mode = CullMode::Front;
-        pso_desc2.pipeline_type = PipelineType::Standard;
-
-        metal_backend->sky_pipeline_state = metal_backend->rhi_device->create_pipeline_state(pso_desc2);
 
         BufferDesc transform_desc{};
         transform_desc.size = sizeof(TransformationData);
@@ -373,12 +321,94 @@ namespace Primitive {
 
         metal_backend->sky_transform_buffer = metal_backend->rhi_device->create_buffer(transform_desc);
 
-        metal_backend->m_sky_pass = std::make_unique<SkyPass>(
-            metal_backend->cube_vertex_buffer,
-            metal_backend->cube_index_buffer,
-            metal_backend->sky_transform_buffer,
-            metal_backend->sky_pipeline_state
-        );
+        auto& m = *metal_backend;
+        m.pipelines = std::make_unique<PipelineCache>(*m.rhi_device, *m.shaders);
+
+        const std::string dir = "src/systems/rendering/shaders/";
+        const auto color_format = static_cast<MTL::PixelFormat>(m.swapchain->get_color_format());
+
+        PipelineKey scene;
+        scene.state.pipeline_type = PipelineType::Mesh;
+        scene.state.color_format = color_format;
+        scene.state.depth_format = MTL::PixelFormatDepth32Float;
+        scene.state.sample_count = m.sample_count;
+        scene.state.depth_stencil.depth_write_enable = true;
+        scene.state.rasterizer.cull_mode = CullMode::Back;
+        scene.task = {dir + "forward_3d.task.glsl"};
+        scene.mesh = {dir + "forward_3d.mesh.glsl"};
+        scene.fragment = {dir + "forward_3d.frag.glsl"};
+        m.scene_pipeline = m.pipelines->add(std::move(scene));
+
+        PipelineKey sky;
+        sky.state.pipeline_type = PipelineType::Standard;
+        sky.state.color_format = color_format;
+        sky.state.depth_format = MTL::PixelFormatDepth32Float;
+        sky.state.sample_count = m.sample_count;
+        sky.state.depth_stencil.depth_write_enable = false;
+        sky.state.rasterizer.cull_mode = CullMode::Front;
+        sky.vertex = {dir + "sky_3d.vert.glsl"};
+        sky.fragment = {dir + "sky_3d.frag.glsl"};
+        m.sky_pipeline = m.pipelines->add(std::move(sky));
+
+        refresh_pipelines();
+    }
+
+    void MetalRenderer::reload_scene(std::shared_ptr<ProjectManager> project_manager)
+    {
+        auto& m = *metal_backend;
+
+        auto scene_manager = project_manager->get_scene_manager();
+
+        GUID current_guid = scene_manager->get_open_scene_guid();
+
+        if (current_guid == m_opend_scene_guid)
+            return;
+
+        m_instances.clear();
+        m_gpu_mesh_cache.clear();
+
+        auto scene = scene_manager->get_open_scene();
+
+        if (scene) {
+            const auto& nodes = scene->get_root()->get_children();
+
+            for (const auto& child_ptr : nodes) {
+                Node* node = child_ptr.get();
+
+                if (auto* geo_node = dynamic_cast<GeometryInstance*>(node)) {
+                    auto mesh = std::make_shared<Mesh>(geo_node->mesh);
+
+                    create_instance(mesh, geo_node->get_transform());
+                }
+            }
+        }
+
+        m_opend_scene_guid = current_guid;
+    }
+
+    void MetalRenderer::refresh_pipelines()
+    {
+        auto& m = *metal_backend;
+
+        if (auto pso = m.pipelines->get(m.scene_pipeline); pso && pso != m.pipeline_state) {
+            m.pipeline_state = pso;
+            m.m_scene_render_pass = std::make_unique<SceneRenderPass>(pso);
+        }
+
+        if (auto pso = m.pipelines->get(m.sky_pipeline); pso && pso != m.sky_pipeline_state) {
+            m.sky_pipeline_state = pso;
+            m.m_sky_pass = std::make_unique<SkyPass>(
+                m.cube_vertex_buffer,
+                m.cube_index_buffer,
+                m.sky_transform_buffer,
+                pso
+            );
+        }
+    }
+
+    void MetalRenderer::reload_shaders()
+    {
+        metal_backend->shaders->reload_changed();
     }
 
     void MetalRenderer::init_device()
@@ -572,13 +602,12 @@ namespace Primitive {
         }
 
         m.m_scene_render_pass.reset();
-        m.pipeline_state.reset();
-        m.viewports.clear();
-        m.vertex_buffer.reset();
-        m.index_buffer.reset();
-        m.transform_buffer.reset();
-        m.sky_transform_buffer.reset();
         m.m_sky_pass.reset();
+        m.pipeline_state.reset();
+        m.sky_pipeline_state.reset();
+        m.pipelines.reset();
+        m.shaders.reset();
+        m.viewports.clear();
 
         /* m.ui.reset(); */
         m.swapchain.reset();
@@ -638,10 +667,25 @@ namespace Primitive {
 
     void MetalRenderer::draw()
     {
+        if (project_manager)
+            reload_scene(project_manager);
+
         if (!metal_backend)
             return;
 
-        for (auto& [id, vp] : metal_backend->viewports) {
+        auto& m = *metal_backend;
+
+        if (m.hot_reload) {
+            const double now = glfwGetTime();
+            if (now - m.last_shader_check > 0.5) {
+                m.last_shader_check = now;
+                reload_shaders();
+            }
+        }
+
+        refresh_pipelines();
+
+        for (auto& [id, vp] : m.viewports) {
             if (!vp->has_view)
                 continue;
 
@@ -672,8 +716,10 @@ namespace Primitive {
         MetalCommandList command_list(encoder);
         RenderContext context(command_list);
 
-        m.m_sky_pass->execute(context, view, m_instances);
-        m.m_scene_render_pass->execute(context, view, m_instances);
+        if (m.m_sky_pass)
+            m.m_sky_pass->execute(context, view, m_instances);
+        if (m.m_scene_render_pass)
+            m.m_scene_render_pass->execute(context, view, m_instances);
 
         m.metal_command_buffer->addCompletedHandler(
             [](MTL::CommandBuffer* command_buffer) {

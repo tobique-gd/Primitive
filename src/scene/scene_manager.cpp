@@ -36,6 +36,7 @@ namespace Primitive {
     }
 
     std::shared_ptr<Scene> SceneManager::get_open_scene() const {
+
         if (m_open_scene_guid == GUID::INVALID) {
             return nullptr;
         }

@@ -3,10 +3,8 @@
 #include "core/events/window_events.h"
 #include "editor/ui/ui_context.h"
 #include "systems/display/iwindow.h"
-#include "editor/layers/editor_layer.h"
 #include "core/layers/layer_stack.h"
 #include <memory>
-#include <shared_mutex>
 #include "systems/rendering/backends/metal/metal_renderer.h"
 #include "systems/display/display_system.h"
 #include "systems/rendering/rendering_system.h"

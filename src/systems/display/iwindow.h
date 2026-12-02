@@ -11,7 +11,7 @@ namespace Primitive {
         int width, height;
         bool vsync;
         WindowProps(const std::string& title = std::string("Primitive"),
-        int width = 1280, int height = 720, bool vsync = true) : title(title), width(width), height(height), vsync(vsync) {
+        int width = 960, int height = 540, bool vsync = true) : title(title), width(width), height(height), vsync(vsync) {
 
         }
     };
@@ -41,6 +41,9 @@ namespace Primitive {
             virtual void set_event_callback(const EventCallbackFn &callback) = 0;
 
             virtual void set_cursor_captured(bool captured) = 0;
+
+            virtual void set_resizable(bool enabled) = 0;
+            virtual void set_size(int width, int height) = 0;
 
             //virtual bool is_key_pressed(KeyCode key) = 0;
 

@@ -16,32 +16,26 @@
 #include <vector>
 
 namespace Primitive {
-    EditorSceneFormatImporter::EditorSceneFormatImporter(std::shared_ptr<ProjectManager> project_manager) : m_project_manager(project_manager) {};
+    namespace
+    {
+        constexpr unsigned int import_flags = aiProcess_CalcTangentSpace | aiProcess_Triangulate | aiProcess_JoinIdenticalVertices | aiProcess_SortByPType | aiProcess_GenNormals | aiProcess_FlipWindingOrder;
+    }
 
-    AABB compute_aabb_from_mesh(Mesh& mesh) {
-        glm::vec3 start;
-        glm::vec3 end;
-        for (auto v : mesh.vertices) {
-            glm::vec3 position = glm::vec3(v.position.x, v.position.y, v.position.z);
-            if (position.x < start.x) {
-                start.x = position.x;
-            } else if (position.y < start.y) {
-                start.y = position.y;
-            } else if (position.z < start.z) {
-                start.z = position.z;
-            }
+    EditorSceneFormatImporter::EditorSceneFormatImporter(ProjectManager& project_manager) : m_project_manager(project_manager) {};
 
-            if (position.x > end.x) {
-                end.x = position.x;
-            } else if (position.y < end.y) {
-                end.y = position.y;
-            } else if (position.z < end.z) {
-                end.z = position.z;
-            }
+    AABB compute_aabb_from_mesh(const Mesh& mesh)
+    {
+        glm::vec3 start(FLT_MAX);
+        glm::vec3 end(-FLT_MAX);
 
+        for (const auto& vertex : mesh.vertices)
+        {
+            const glm::vec3 position(vertex.position.x, vertex.position.y, vertex.position.z);
+            start = glm::min(start, position);
+            end = glm::max(end, position);
         }
 
-        AABB aabb = AABB();
+        AABB aabb;
         aabb.start = start;
         aabb.end = end;
         aabb.size = end - start;
@@ -49,40 +43,36 @@ namespace Primitive {
         return aabb;
     }
 
-    GUID EditorSceneFormatImporter::import_scene(std::filesystem::path& path) {
+    GUID EditorSceneFormatImporter::import_scene(const std::filesystem::path& path)
+    {
         Assimp::Importer importer;
+        const aiScene* imported_scene = importer.ReadFile(path.string(), import_flags);
 
-        const aiScene* imported_scene = importer.ReadFile(path, aiProcess_CalcTangentSpace | aiProcess_Triangulate | aiProcess_JoinIdenticalVertices | aiProcess_SortByPType | aiProcess_GenNormals | aiProcess_FlipWindingOrder);
-
-        if (nullptr == imported_scene) {
+        if (!imported_scene)
             return GUID::INVALID;
-        }
+
         std::span<const aiMesh* const> meshes(imported_scene->mMeshes, imported_scene->mNumMeshes);
 
-        GUID s_guid = m_project_manager->get_scene_manager()->create_scene();
-        auto scene = m_project_manager->get_scene_manager()->find_scene(s_guid);
+        GUID scene_guid = m_project_manager.get_scene_manager()->create_scene();
+        auto scene = m_project_manager.get_scene_manager()->find_scene(scene_guid);
 
-        for (const aiMesh* mesh : meshes) {
+        for (const aiMesh* mesh : meshes)
+        {
             std::vector<VertexFormat> vertices;
             std::vector<uint32_t> indices;
 
             extract_vertices(mesh, vertices);
-
             extract_indices(mesh, indices);
 
-            Mesh m = build_meshlets(vertices, indices);
-
             auto geo_instance = std::make_unique<GeometryInstance>();
-            geo_instance->mesh = m;
-            geo_instance->aabb = compute_aabb_from_mesh(m);
+            geo_instance->mesh = build_meshlets(vertices, indices);
+            geo_instance->aabb = compute_aabb_from_mesh(geo_instance->mesh);
 
             scene->get_root()->add_child(std::move(geo_instance));
-
         }
 
-        return s_guid;
-
-    };
+        return scene_guid;
+    }
 
     void EditorSceneFormatImporter::extract_indices(const aiMesh* mesh, std::vector<uint32_t>& indices) {
         for (uint32_t  i = 0; i < mesh->mNumFaces; ++i) {

@@ -22,7 +22,8 @@ env.Append(CPPPATH=[
     'thirdparty/spirv-cross',
     'thirdparty/assimp/include',
     'thirdparty/assimp/build/include',
-    'thirdparty/meshoptimizer/src'
+    'thirdparty/meshoptimizer/src',
+    'thirdparty/nfd/src/include'
 ])
 
 env.Append(
@@ -44,6 +45,8 @@ source_files = [
     'src/core/guid.cpp',
     'src/core/log/log.cpp',
 
+    'src/core/project/project_manager.cpp',
+
     'src/core/layers/layer_stack.cpp',
     'editor/layers/editor_layer.cpp',
     'src/core/layers/render_layer.cpp',
@@ -56,10 +59,12 @@ source_files = [
     'src/scene/main/viewport.cpp',
 
 
+    'editor/panels/launcher_panel.cpp',
     'editor/panels/viewport_panel.cpp',
     'editor/panels/console_panel.cpp',
     'editor/panels/hierarchy_panel.cpp',
     'editor/panels/inspector_panel.cpp',
+
 
 
     'editor/ui/ui_context.cpp',
@@ -87,6 +92,8 @@ source_files = [
 
     'src/systems/rendering/shaders/shader_compiler.cpp',
     'src/systems/rendering/shaders/shader_manager.cpp',
+    'src/systems/rendering/pipeline_cache.cpp',
+
 
     'thirdparty/imgui/imgui.cpp',
     'thirdparty/imgui/imgui_draw.cpp',
@@ -167,6 +174,8 @@ source_files = [
     'thirdparty/meshoptimizer/src/vertexcodec.cpp',
     'thirdparty/meshoptimizer/src/vertexfilter.cpp',
     'thirdparty/meshoptimizer/src/vfetchoptimizer.cpp',
+
+    'thirdparty/nfd/src/nfd_cocoa.m',
 ]
 
 build_info = env.Command(
@@ -197,7 +206,8 @@ if env['PLATFORM'] == 'darwin':
             'IOKit',
             'CoreVideo',
             'Metal',
-            'QuartzCore'
+            'QuartzCore',
+            'UniformTypeIdentifiers'
         ]
     )
 

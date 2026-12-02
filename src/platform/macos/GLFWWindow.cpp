@@ -152,6 +152,21 @@ namespace Primitive {
         return { x, y };
     }
 
+    void GLFWWindow::set_resizable(bool enabled)
+    {
+        glfwSetWindowAttrib(
+            m_window,
+            GLFW_RESIZABLE,
+            enabled ? GLFW_TRUE : GLFW_FALSE
+        );
+    }
+
+    void GLFWWindow::set_size(int width, int height)
+    {
+        glfwSetWindowSize(m_window, width, height);
+    }
+
+
     void GLFWWindow::set_cursor_captured(bool captured) {
         glfwSetInputMode(m_window, GLFW_CURSOR,
                          captured ? GLFW_CURSOR_DISABLED : GLFW_CURSOR_NORMAL);

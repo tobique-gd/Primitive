@@ -5,7 +5,6 @@
 #include <Metal/Metal.hpp>
 
 #include <algorithm>
-#include <iostream>
 
 namespace fs = std::filesystem;
 
@@ -18,7 +17,7 @@ namespace {
         if (path.extension() != ".glsl")
             return false;
 
-        const std::string stage = path.stem().extension().string();
+        const std::string stage = path.stem().extension().string();   // ".mesh"
         static const char* stages[] = {".vert", ".frag", ".comp", ".geom", ".tesc", ".tese", ".mesh", ".task"};
         for (const char* s : stages)
             if (stage == s)
@@ -44,7 +43,7 @@ CompiledShader::~CompiledShader() {
 ShaderManager::ShaderManager(MTL::Device* device) : m_device(device) {}
 
 std::string ShaderManager::make_key(const std::string& path, ShaderDefines defines) {
-    std::sort(defines.begin(), defines.end());
+    std::sort(defines.begin(), defines.end());       // same defines in any order = same key
 
     std::string key = fs::path(path).lexically_normal().string();
     for (const auto& [name, value] : defines)
@@ -61,9 +60,7 @@ std::shared_ptr<CompiledShader> ShaderManager::get(const std::string& path, cons
     Entry entry;
     entry.path = path;
     entry.defines = defines;
-
-    if (!compile(entry))
-        return nullptr;
+    compile(entry);
 
     std::shared_ptr<CompiledShader> shader = entry.shader;
     m_cache.emplace(key, std::move(entry));
@@ -77,12 +74,20 @@ bool ShaderManager::compile(Entry& entry) {
     options.defines = entry.defines;
     options.dependencies = &dependencies;
 
+    auto record_files = [&]() {
+        entry.files.clear();
+        entry.files.emplace_back(entry.path, file_time(entry.path));
+        for (const auto& dep : dependencies)
+            entry.files.emplace_back(dep, file_time(dep));
+    };
+
     std::string msl;
     try {
         msl = m_compiler.compile_glsl_file_to_msl(entry.path, options);
     } catch (const std::exception& e) {
+        record_files();
         m_last_error = e.what();
-        std::cerr << "[ShaderManager] " << m_last_error << std::endl;
+        LOG_ERROR("Shader", m_last_error);
         return false;
     }
 
@@ -96,10 +101,11 @@ bool ShaderManager::compile(Entry& entry) {
     );
 
     if (!library) {
+        record_files();
         m_last_error = "Metal failed to compile " + entry.path;
         if (error)
             m_last_error += std::string(":\n") + error->localizedDescription()->utf8String();
-        std::cerr << "[ShaderManager] " << m_last_error << std::endl;
+        LOG_ERROR("Shader", m_last_error);
         pool->release();
         return false;
     }
@@ -107,6 +113,7 @@ bool ShaderManager::compile(Entry& entry) {
     MTL::Function* function = library->newFunction(NS::String::string(kEntryPoint, NS::ASCIIStringEncoding));
     if (!function) {
         library->release();
+        record_files();
         m_last_error = "Entry point '" + std::string(kEntryPoint) + "' not found in " + entry.path;
         LOG_ERROR("Shader", m_last_error);
         pool->release();
@@ -115,11 +122,7 @@ bool ShaderManager::compile(Entry& entry) {
 
     pool->release();
 
-    entry.files.clear();
-    entry.files.emplace_back(entry.path, file_time(entry.path));
-    for (const auto& dep : dependencies)
-        entry.files.emplace_back(dep, file_time(dep));
-
+    record_files();
     entry.shader = std::make_shared<CompiledShader>(library, function);
     return true;
 }
@@ -162,9 +165,9 @@ std::vector<std::string> ShaderManager::reload_changed() {
             entry = std::move(fresh);
             reloaded.push_back(entry.path);
             ++m_generation;
+            LOG_INFO("Shader", "reloaded ", entry.path);
         } else {
-            for (auto& [file, recorded] : entry.files)
-                recorded = file_time(file);
+            entry.files = std::move(fresh.files);
         }
     }
 

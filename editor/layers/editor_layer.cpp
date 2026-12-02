@@ -1,5 +1,7 @@
 #include "editor/layers/editor_layer.h"
+#include "core/events/event_type.h"
 #include "core/events/ievent.h"
+#include "core/events/window_events.h"
 #include "editor/import/resource_importer_scene.h"
 #include "editor/panels/inspector_panel.h"
 #include "editor/ui/IconsFontAwesome6.h"
@@ -23,6 +25,7 @@ namespace Primitive {
                             , m_project_manager(project_manager)
                             , m_renderer(renderer)
                             , m_editor_state(std::make_shared<EditorState>())
+                            , m_launcher(m_editor_state, m_project_manager)
                             , m_editor_panels({std::make_unique<ViewportPanel>(m_editor_state, window),
                                 std::make_unique<ConsolePanel>(),
                                 std::make_unique<HierarchyPanel>(m_editor_state, m_project_manager),
@@ -34,6 +37,7 @@ namespace Primitive {
 
     void EditorLayer::set_event_dispatcher(IEventDispatcher* dispatcher)
     {
+        m_project_manager->set_event_dispatcher(dispatcher);
         ILayer::set_event_dispatcher(dispatcher);
 
         for (auto& panel : m_editor_panels)
@@ -71,11 +75,18 @@ namespace Primitive {
 
         m_ui_context->begin_frame(pass_descriptor);
 
-        create_ui_layer();
+        ImGuiWindowFlags host_flags = ImGuiWindowFlags_NoDocking | ImGuiWindowFlags_NoTitleBar |
+			ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove |
+			ImGuiWindowFlags_NoBringToFrontOnFocus | ImGuiWindowFlags_NoNavFocus;
 
-
-        for (auto& panel : m_editor_panels) {
-            panel->on_imgui_render();
+        if (!m_project_manager->is_project_open()) {
+            m_launcher.on_imgui_render(host_flags);
+        }
+        else {
+            create_ui_layer();
+            for (auto& panel : m_editor_panels) {
+                panel->on_imgui_render();
+            }
         }
 
         m_ui_context->end_frame();
@@ -98,12 +109,10 @@ namespace Primitive {
         ImGui::SetNextWindowViewport(viewport->ID);
 
         ImGuiWindowFlags flags =
-            ImGuiWindowFlags_NoDocking |
             ImGuiWindowFlags_NoTitleBar |
             ImGuiWindowFlags_NoCollapse |
             ImGuiWindowFlags_NoResize |
             ImGuiWindowFlags_NoMove |
-            ImGuiWindowFlags_NoBringToFrontOnFocus |
             ImGuiWindowFlags_NoNavFocus |
             ImGuiWindowFlags_MenuBar;
 
@@ -232,6 +241,10 @@ namespace Primitive {
     }
 
     void EditorLayer::on_event(std::shared_ptr<IEvent> event) {
+        if (event->get_type() == EventType::WINDOW_RESIZE) {
+            m_window->maximize();
+        }
+
         for (auto& panels : m_editor_panels) {
             panels->on_event(event);
         }

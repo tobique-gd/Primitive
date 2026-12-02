@@ -12,9 +12,9 @@ class aiMesh;
 namespace Primitive {
     class EditorSceneFormatImporter {
         public:
-            EditorSceneFormatImporter(std::shared_ptr<ProjectManager> project_manager);
+            EditorSceneFormatImporter(ProjectManager& project_manager);
             ~EditorSceneFormatImporter() = default;
-            GUID import_scene(std::filesystem::path& path);
+            GUID import_scene(const std::filesystem::path& path);
 
         private:
             Mesh build_meshlets(const std::vector<VertexFormat>& vertices, const std::vector<uint32_t>& indices);
@@ -22,6 +22,6 @@ namespace Primitive {
             void extract_indices(const aiMesh* mesh, std::vector<uint32_t>& indices);
             void ensure_winding_order(const std::vector<VertexFormat>& vertices, std::vector<uint32_t>& indices);
 
-            std::shared_ptr<ProjectManager> m_project_manager;
+            ProjectManager& m_project_manager;
     };
 }

@@ -5,6 +5,7 @@
 #include "core/project/project_manager.h"
 #include "editor/editor_state.h"
 #include "editor/panels/ieditorpanel.h"
+#include "editor/panels/launcher_panel.h"
 #include "editor/ui/ui_context.h"
 #include "systems/display/iwindow.h"
 #include "editor/panels/viewport_panel.h"
@@ -34,9 +35,10 @@ namespace Primitive {
             std::shared_ptr<RenderingSystem> m_renderer;
 
             std::shared_ptr<EditorState> m_editor_state;
-            std::array<std::unique_ptr<IEditorPanel>, 4> m_editor_panels;
+            Launcher m_launcher;
 
             std::unique_ptr<UIContext> m_ui_context;
+            std::array<std::unique_ptr<IEditorPanel>, 4> m_editor_panels;
 
 
 

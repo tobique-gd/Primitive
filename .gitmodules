@@ -23,3 +23,6 @@
 [submodule "thirdparty/meshoptimizer"]
 	path = thirdparty/meshoptimizer
 	url = https://github.com/zeux/meshoptimizer.git
+[submodule "thirdparty/nfd"]
+	path = thirdparty/nfd
+	url = https://github.com/btzy/nativefiledialog-extended.git
