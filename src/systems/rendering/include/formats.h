@@ -7,7 +7,7 @@
 
 using namespace simd;
 
-struct VertexData {
+struct VertexFormat {
     alignas(16) glm::vec4 position;
     alignas(16) glm::vec3 normal;
     alignas(8) glm::vec2 texture_coordinate;
@@ -15,8 +15,8 @@ struct VertexData {
 
 struct TransformationData {
     alignas(64) glm::mat4x4 model_matrix;
-    alignas(64) glm::mat4x4 view_matrix;
-    alignas(64) glm::mat4x4 perspective_matrix;
+    alignas(64) glm::mat4x4 view_projection_matrix;
+    alignas(16) glm::vec4 camera_position;
 };
 
 struct GPUMeshlet {

@@ -1,62 +1,67 @@
 #include "systems/rendering/passes/scene_render_pass.h"
 #include "systems/rendering/rhi/render_context.h"
-
 #include "systems/rendering/rhi/command_list.h"
 #include <algorithm>
 #include <iostream>
 
 namespace Primitive {
 
-    SceneRenderPass::SceneRenderPass(
-        std::shared_ptr<IBuffer> mesh_buffer,
-        std::shared_ptr<IBuffer> transform_buffer,
-        std::shared_ptr<IBuffer> meshlet_buffer,
-        std::shared_ptr<IBuffer> meshlet_vertex_buffer,
-        std::shared_ptr<IBuffer> meshlet_triangle_buffer,
-        std::shared_ptr<IBuffer> meshlet_bounds_buffer,
-        std::shared_ptr<IRenderPipelineState> pipeline,
-        uint32_t meshlet_count
-    )
-        : m_mesh_buffer(std::move(mesh_buffer))
-        , m_transform_buffer(std::move(transform_buffer))
-        , m_meshlet_buffer(std::move(meshlet_buffer))
-        , m_meshlet_vertex_buffer(std::move(meshlet_vertex_buffer))
-        , m_meshlet_triangle_buffer(std::move(meshlet_triangle_buffer))
-        , m_meshlet_bounds_buffer(std::move(meshlet_bounds_buffer))
-        , m_pipeline(std::move(pipeline))
-        , m_meshlet_count(meshlet_count)
-    {
-    }
+    SceneRenderPass::SceneRenderPass(std::shared_ptr<IRenderPipelineState> pipeline)
+        : m_pipeline(std::move(pipeline)) {}
 
-    void SceneRenderPass::execute(RenderContext& context)
-    {
+    void SceneRenderPass::execute(RenderContext& context,
+                                  const RenderView& view,
+                                  const std::vector<RenderInstance>& instances) {
         auto& command_list = context.get_command_list();
 
-        command_list.set_viewport(0, 0, m_width, m_height);
-
+        command_list.set_viewport(0, 0, view.viewport.x, view.viewport.y);
         command_list.set_pipeline_state(m_pipeline);
 
-        command_list.set_mesh_buffer(m_meshlet_buffer, 0);
-        command_list.set_mesh_buffer(m_meshlet_bounds_buffer, 1);
-        command_list.set_mesh_buffer(m_transform_buffer, 2);
-        command_list.set_mesh_buffer(m_meshlet_vertex_buffer, 3);
-        command_list.set_mesh_buffer(m_mesh_buffer, 4);
-        command_list.set_mesh_buffer(m_meshlet_triangle_buffer, 5);
+        constexpr uint32_t kObjectThreadsPerGroup = 32;
+        constexpr uint32_t kMeshThreadsPerGroup = 32;
 
-        MTL::Size threadgroups_per_grid(m_meshlet_count, 1, 1);
-        MTL::Size threads_per_threadgroup(32, 1, 1);
+        for (const auto& instance : instances) {
+            if (!instance.active || !instance.visible)
+                continue;
 
-        command_list.draw_mesh_threadgroups(
-            threadgroups_per_grid,
-            threads_per_threadgroup,
-            threads_per_threadgroup
-        );
+            if (!instance.mesh || !instance.gpu_mesh || !instance.transform_buffer)
+                continue;
+
+            if (!instance.gpu_mesh->vertex_buffer ||
+                !instance.gpu_mesh->meshlet_bounds ||
+                !instance.gpu_mesh->meshlet_vertices ||
+                !instance.gpu_mesh->meshlet_buffer ||
+                !instance.gpu_mesh->meshlet_triangles)
+                continue;
+
+            uint32_t meshlet_count = instance.gpu_mesh->meshlet_count;
+            if (meshlet_count == 0)
+                continue;
+
+            command_list.set_object_buffer(instance.gpu_mesh->meshlet_bounds, 1);
+            command_list.set_object_buffer(instance.transform_buffer, 2);
+            command_list.set_object_bytes(&meshlet_count, sizeof(uint32_t), 0);
+
+            command_list.set_mesh_buffer(instance.gpu_mesh->meshlet_buffer, 0);
+            command_list.set_mesh_buffer(instance.transform_buffer, 1);
+            command_list.set_mesh_buffer(instance.gpu_mesh->meshlet_vertices, 2);
+            command_list.set_mesh_buffer(instance.gpu_mesh->vertex_buffer, 3);
+            command_list.set_mesh_buffer(instance.gpu_mesh->meshlet_triangles, 4);
+
+            uint32_t object_threadgroups =
+                (meshlet_count + kObjectThreadsPerGroup - 1) / kObjectThreadsPerGroup;
+
+            MTL::Size threadgroups_per_grid(object_threadgroups, 1, 1);
+            MTL::Size threads_per_object_threadgroup(kObjectThreadsPerGroup, 1, 1);
+            MTL::Size threads_per_mesh_threadgroup(kMeshThreadsPerGroup, 1, 1);
+
+            command_list.draw_mesh_threadgroups(
+                threadgroups_per_grid,
+                threads_per_object_threadgroup,
+                threads_per_mesh_threadgroup
+            );
+        }
     }
 
-    void SceneRenderPass::resize(uint32_t width, uint32_t height)
-    {
-        m_width = width;
-        m_height = height;
-    }
 
 }

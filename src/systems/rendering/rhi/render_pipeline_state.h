@@ -9,7 +9,8 @@ namespace Primitive
 {
     enum class PipelineType {
         Standard,
-        Mesh
+        Mesh,
+
     };
 
     enum class PrimitiveTopology {
@@ -92,6 +93,11 @@ namespace Primitive
         uint32_t threadgroups_per_grid;
         uint32_t threads_per_threadgroup;
         uint32_t task_threads_per_threadgroup;
+        uint32_t max_object_threads_per_threadgroup = 32;
+        uint32_t max_mesh_threads_per_threadgroup = 32;
+        uint32_t payload_memory_length = 0;
+        bool object_threadgroup_size_is_multiple_of_execution_width = true;
+        bool mesh_threadgroup_size_is_multiple_of_execution_width = true;
 
         RasterizerDesc rasterizer;
         DepthStencilDesc depth_stencil;

@@ -6,6 +6,7 @@
 #include <glslang/Public/ResourceLimits.h>
 #include <spirv_msl.hpp>
 
+#include <cstring>
 #include <fstream>
 #include <sstream>
 #include <iostream>
@@ -26,6 +27,62 @@ namespace Primitive {
 
             throw std::runtime_error("Unknown shader stage: " + stage);
         }
+
+        class FileIncluder : public glslang::TShader::Includer {
+        public:
+            FileIncluder(std::filesystem::path base_dir, std::vector<std::string>* dependencies)
+                : m_base_dir(std::move(base_dir)), m_dependencies(dependencies) {}
+
+            IncludeResult* includeLocal(const char* header_name, const char* includer_name, size_t) override {
+                return resolve(header_name, includer_name);
+            }
+
+            IncludeResult* includeSystem(const char* header_name, const char* includer_name, size_t) override {
+                return resolve(header_name, includer_name);
+            }
+
+            void releaseInclude(IncludeResult* result) override {
+                if (!result) return;
+                delete[] static_cast<char*>(result->userData);
+                delete result;
+            }
+
+        private:
+            static IncludeResult* make_result(const std::string& name, const std::string& content) {
+                char* data = new char[content.size() + 1];
+                std::memcpy(data, content.c_str(), content.size() + 1);
+                return new IncludeResult(name, data, content.size(), data);
+            }
+
+            IncludeResult* resolve(const char* header_name, const char* includer_name) {
+                namespace fs = std::filesystem;
+
+                std::vector<fs::path> candidates;
+                if (includer_name && *includer_name)
+                    candidates.push_back(fs::path(includer_name).parent_path() / header_name);
+                candidates.push_back(m_base_dir / header_name);
+
+                for (const auto& candidate : candidates) {
+                    std::ifstream file(candidate, std::ios::binary);
+                    if (!file.is_open())
+                        continue;
+
+                    std::stringstream buffer;
+                    buffer << file.rdbuf();
+
+                    const std::string full = candidate.lexically_normal().string();
+                    if (m_dependencies)
+                        m_dependencies->push_back(full);
+
+                    return make_result(full, buffer.str());
+                }
+
+                return make_result("", std::string("cannot open include file: ") + header_name);
+            }
+
+            std::filesystem::path m_base_dir;
+            std::vector<std::string>* m_dependencies;
+        };
     }
 
 ShaderCompiler::ShaderCompiler() {
@@ -59,7 +116,8 @@ std::string ShaderCompiler::detect_shader_stage(const std::string& filepath) con
 
 std::vector<uint32_t> ShaderCompiler::compile_glsl_to_spirv(
     const std::string& glsl_source,
-    const std::string& stage
+    const std::string& stage,
+    const ShaderCompileOptions& options
 ) {
     try {
         EShLanguage glslang_stage = detect_glslang_stage(stage);
@@ -83,6 +141,17 @@ std::vector<uint32_t> ShaderCompiler::compile_glsl_to_spirv(
             glslang::EShTargetSpv_1_5
         );
 
+        std::string preamble;
+        for (const auto& [name, value] : options.defines)
+            preamble += "#define " + name + " " + value + "\n";
+        if (!preamble.empty())
+            shader.setPreamble(preamble.c_str());
+
+        FileIncluder includer(
+            options.include_dir.empty() ? std::filesystem::path(".") : std::filesystem::path(options.include_dir),
+            options.dependencies
+        );
+
         const TBuiltInResource* resources = GetDefaultResources();
 
         if (!shader.parse(
@@ -91,7 +160,8 @@ std::vector<uint32_t> ShaderCompiler::compile_glsl_to_spirv(
             false,
             static_cast<EShMessages>(
                 EShMsgDefault | EShMsgSpvRules | EShMsgVulkanRules | EShMsgEnhanced
-            )
+            ),
+            includer
         )) {
             last_error_ =
                 std::string(shader.getInfoLog()) + "\n" +
@@ -120,7 +190,8 @@ std::vector<uint32_t> ShaderCompiler::compile_glsl_to_spirv(
 }
 
 std::vector<uint32_t> ShaderCompiler::compile_glsl_file_to_spirv(
-    const std::string& filepath
+    const std::string& filepath,
+    const ShaderCompileOptions& options
 ) {
     try {
         std::ifstream file(filepath);
@@ -133,8 +204,12 @@ std::vector<uint32_t> ShaderCompiler::compile_glsl_file_to_spirv(
         buffer << file.rdbuf();
         std::string source = buffer.str();
 
+        ShaderCompileOptions file_options = options;
+        if (file_options.include_dir.empty())
+            file_options.include_dir = std::filesystem::path(filepath).parent_path().string();
+
         std::string stage = detect_shader_stage(filepath);
-        return compile_glsl_to_spirv(source, stage);
+        return compile_glsl_to_spirv(source, stage, file_options);
     } catch (const std::exception& e) {
         last_error_ = std::string("Failed to compile shader file ") + filepath + ": " + e.what();
         throw;
@@ -161,10 +236,11 @@ std::string ShaderCompiler::translate_spirv_to_msl(
 
 std::string ShaderCompiler::compile_glsl_to_msl(
     const std::string& glsl_source,
-    const std::string& stage
+    const std::string& stage,
+    const ShaderCompileOptions& options
 ) {
     try {
-        auto spirv = compile_glsl_to_spirv(glsl_source, stage);
+        auto spirv = compile_glsl_to_spirv(glsl_source, stage, options);
         return translate_spirv_to_msl(spirv);
     } catch (const std::exception& e) {
         last_error_ = std::string("GLSL to MSL compilation error: ") + e.what();
@@ -173,10 +249,11 @@ std::string ShaderCompiler::compile_glsl_to_msl(
 }
 
 std::string ShaderCompiler::compile_glsl_file_to_msl(
-    const std::string& filepath
+    const std::string& filepath,
+    const ShaderCompileOptions& options
 ) {
     try {
-        auto spirv = compile_glsl_file_to_spirv(filepath);
+        auto spirv = compile_glsl_file_to_spirv(filepath, options);
         return translate_spirv_to_msl(spirv);
     } catch (const std::exception& e) {
         last_error_ = std::string("Failed to compile shader file ") + filepath + " to MSL: " + e.what();

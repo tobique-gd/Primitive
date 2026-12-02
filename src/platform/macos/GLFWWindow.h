@@ -32,6 +32,7 @@ namespace Primitive {
         void set_event_callback(const EventCallbackFn& callback) override {
             m_data.event_callback = callback;
         }
+        void set_cursor_captured(bool captured) override;
 
 
     private:

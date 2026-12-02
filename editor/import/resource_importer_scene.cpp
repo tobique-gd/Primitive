@@ -5,7 +5,7 @@
 #include "scene/3d/geometry_instance.h"
 #include "scene/resources/3d/aabb.h"
 #include "scene/resources/3d/mesh.h"
-#include "systems/rendering/backends/metal/vertex_data.h"
+#include "systems/rendering/include/formats.h"
 #include <cstdint>
 #include <filesystem>
 #include <assimp/Importer.hpp>
@@ -63,7 +63,7 @@ namespace Primitive {
         auto scene = m_project_manager->get_scene_manager()->find_scene(s_guid);
 
         for (const aiMesh* mesh : meshes) {
-            std::vector<VertexData> vertices;
+            std::vector<VertexFormat> vertices;
             std::vector<uint32_t> indices;
 
             extract_vertices(mesh, vertices);
@@ -94,11 +94,11 @@ namespace Primitive {
         }
     }
 
-    void EditorSceneFormatImporter::extract_vertices(const aiMesh* mesh, std::vector<VertexData>& vertices) {
+    void EditorSceneFormatImporter::extract_vertices(const aiMesh* mesh, std::vector<VertexFormat>& vertices) {
         vertices.reserve(mesh->mNumVertices);
 
         for (unsigned int i = 0; i < mesh->mNumVertices; ++i) {
-            VertexData vertex;
+            VertexFormat vertex;
 
             vertex.position[0] = mesh->mVertices[i].x;
             vertex.position[1] = mesh->mVertices[i].y;
@@ -126,7 +126,7 @@ namespace Primitive {
 
 
 
-    Mesh EditorSceneFormatImporter::build_meshlets(const std::vector<VertexData>& vertices, const std::vector<uint32_t>& indices) {
+    Mesh EditorSceneFormatImporter::build_meshlets(const std::vector<VertexFormat>& vertices, const std::vector<uint32_t>& indices) {
         const size_t max_vertices = 64;
         const size_t max_triangles = 64;
         const float cone_weight = 0.5f;
@@ -145,7 +145,7 @@ namespace Primitive {
             indices.size(),
             &vertices[0].position[0],
             vertices.size(),
-            sizeof(VertexData),
+            sizeof(VertexFormat),
             max_vertices,
             max_triangles,
             cone_weight
@@ -178,7 +178,7 @@ namespace Primitive {
                 m.triangle_count,
                 &vertices[0].position[0],
                 vertices.size(),
-                sizeof(VertexData)
+                sizeof(VertexFormat)
             );
 
             // we need this since meshoptComputeMeshletBounds expects CCW triangle rotation but Primitivr uses Clockwise winding so we reverse the AXI

@@ -12,6 +12,22 @@
 #include <memory>
 
 namespace Primitive {
+    namespace {
+        struct Tool {
+            const char* icon;
+            const char* name;
+            const char* key_label;
+            ImGuiKey key;
+        };
+
+        const Tool kTools[] = {
+            { ICON_FA_ARROW_POINTER,                "Select", "Q", ImGuiKey_Q },
+            { ICON_FA_ARROWS_UP_DOWN_LEFT_RIGHT,    "Move",   "W", ImGuiKey_W },
+            { ICON_FA_ARROW_ROTATE_LEFT,            "Rotate", "E", ImGuiKey_E },
+            { ICON_FA_UP_RIGHT_FROM_SQUARE,         "Scale",  "R", ImGuiKey_R },
+        };
+        constexpr int kToolCount = sizeof(kTools) / sizeof(kTools[0]);
+    }
 
 
     void ViewportPanel::set_texture(std::shared_ptr<Texture2D> texture) {
@@ -29,14 +45,49 @@ namespace Primitive {
         ImGui::Begin("Viewport", nullptr, windowFlags);
         ImGui::PopStyleVar();
 
-        if (ImGui::IsWindowFocused(ImGuiFocusedFlags_RootAndChildWindows)) {
-            if (ImGui::IsKeyPressed(ImGuiKey_T)) m_toolbar_visible = !m_toolbar_visible;
-            if (ImGui::IsKeyPressed(ImGuiKey_Q)) m_editor_state->temporary.selected_tool = 0;
-            if (ImGui::IsKeyPressed(ImGuiKey_W)) m_editor_state->temporary.selected_tool = 1;
-            if (ImGui::IsKeyPressed(ImGuiKey_E)) m_editor_state->temporary.selected_tool = 2;
-            if (ImGui::IsKeyPressed(ImGuiKey_R)) m_editor_state->temporary.selected_tool = 3;
+        ImGuiIO& io = ImGui::GetIO();
+
+        if (!m_camera_captured &&
+            ImGui::IsMouseClicked(ImGuiMouseButton_Right) &&
+            ImGui::IsWindowHovered(ImGuiHoveredFlags_ChildWindows)) {
+            m_camera_captured = true;
+            m_skip_next_delta = true;                 // the first delta after locking can spike
+            if (m_window) m_window->set_cursor_captured(true);
         }
 
+        if (m_camera_captured && !ImGui::IsMouseDown(ImGuiMouseButton_Right)) {
+            m_camera_captured = false;
+            if (m_window) m_window->set_cursor_captured(false);
+        }
+
+        if (m_camera_captured && m_event_dispatcher) {
+            glm::vec3 move(0.0f);
+            if (ImGui::IsKeyDown(ImGuiKey_W)) move.z += 1.0f;
+            if (ImGui::IsKeyDown(ImGuiKey_S)) move.z -= 1.0f;
+            if (ImGui::IsKeyDown(ImGuiKey_D)) move.x += 1.0f;
+            if (ImGui::IsKeyDown(ImGuiKey_A)) move.x -= 1.0f;
+            if (ImGui::IsKeyDown(ImGuiKey_E)) move.y += 1.0f;
+            if (ImGui::IsKeyDown(ImGuiKey_Q)) move.y -= 1.0f;
+
+            glm::vec2 look(io.MouseDelta.x, io.MouseDelta.y);
+            if (m_skip_next_delta) {
+                look = glm::vec2(0.0f);
+                m_skip_next_delta = false;
+            }
+
+            m_event_dispatcher->dispatch_event(
+                std::make_shared<ViewportCameraInputEvent>(
+                    move, look, io.DeltaTime, io.KeyShift)
+            );
+        }
+
+        if (ImGui::IsWindowFocused(ImGuiFocusedFlags_RootAndChildWindows) && !m_camera_captured) {
+            if (ImGui::IsKeyPressed(ImGuiKey_T)) m_toolbar_visible = !m_toolbar_visible;
+
+            for (int i = 0; i < kToolCount; i++)
+                if (ImGui::IsKeyPressed(kTools[i].key))
+                    m_editor_state->temporary.selected_tool = i;
+        }
 
         ImVec2 viewport_pos = ImGui::GetCursorScreenPos();
         ImVec2 avail = ImGui::GetContentRegionAvail();
@@ -91,16 +142,10 @@ namespace Primitive {
             ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoMove
         );
 
-        const char* tools[] = {
-            ICON_FA_ARROW_POINTER,
-            ICON_FA_ARROWS_UP_DOWN_LEFT_RIGHT,
-            ICON_FA_ARROW_ROTATE_LEFT,
-            ICON_FA_UP_RIGHT_FROM_SQUARE
-        };
 
         ImVec2 button_size(34.0f, 34.0f);
 
-        for (int i = 0; i < 4; i++) {
+        for (int i = 0; i < kToolCount; i++) {
             bool is_selected = (m_editor_state->temporary.selected_tool == i);
 
             if (is_selected) {
@@ -115,11 +160,34 @@ namespace Primitive {
                 ImGui::PushStyleColor(ImGuiCol_Text, Primitive::UIColors::text);
             }
 
-            if (ImGui::Button(tools[i], button_size)) {
+            if (ImGui::Button(kTools[i].icon, button_size)) {
                 m_editor_state->temporary.selected_tool = i;
             }
 
             ImGui::PopStyleColor(4);
+
+
+            if (!m_camera_captured && ImGui::IsItemHovered(ImGuiHoveredFlags_DelayNormal)) {
+                const ImVec2 item_min = ImGui::GetItemRectMin();
+                const ImVec2 item_max = ImGui::GetItemRectMax();
+
+                ImGui::SetNextWindowPos(
+                    ImVec2(item_max.x + 10.0f, (item_min.y + item_max.y) * 0.5f),
+                    ImGuiCond_Always,
+                    ImVec2(0.0f, 0.5f));
+
+                ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(8.0f, 6.0f));
+                ImGui::BeginTooltip();
+
+                ImGui::TextUnformatted(kTools[i].name);
+                ImGui::SameLine(0.0f, 8.0f);
+                ImGui::PushStyleColor(ImGuiCol_Text, Primitive::UIColors::text_disabled);
+                ImGui::Text("[%s]", kTools[i].key_label);
+                ImGui::PopStyleColor();
+
+                ImGui::EndTooltip();
+                ImGui::PopStyleVar();
+            }
         }
 
         ImGui::EndChild();
@@ -128,9 +196,8 @@ namespace Primitive {
         ImGui::PopStyleVar(4);
 
         ImGui::End();
-
-
     }
+
 
 
 

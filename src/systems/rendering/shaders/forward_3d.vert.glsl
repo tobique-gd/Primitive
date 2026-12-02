@@ -1,6 +1,6 @@
 #version 450
 
-struct VertexData
+struct VertexFormat
 {
     vec4 position;
     vec3 normal;
@@ -9,7 +9,7 @@ struct VertexData
 
 layout(std430, binding = 0) readonly buffer VertexBuffer
 {
-    VertexData vertexData[];
+    VertexFormat vertex_data[];
 };
 
 layout(std140, binding = 1) uniform TransformationData
@@ -24,7 +24,7 @@ layout(location = 1) out vec3 o_normal;
 
 void main()
 {
-    VertexData vertex = vertexData[gl_VertexIndex];
+    VertexFormat vertex = vertex_data[gl_VertexIndex];
 
     gl_Position = perspectiveMatrix * viewMatrix * modelMatrix * vertex.position;
 

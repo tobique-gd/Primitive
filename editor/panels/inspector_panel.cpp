@@ -1,6 +1,7 @@
-
 #include "editor/panels/inspector_panel.h"
+#include "editor/ui/IconsFontAwesome6.h"
 #include "imgui.h"
+#include "scene/main/node.h"
 
 namespace Primitive {
     void InspectorPanel::on_imgui_render() {
@@ -13,36 +14,22 @@ namespace Primitive {
         }
 
         auto scene = m_project_manager->get_scene_manager()->get_open_scene();
-/*
-        entt::registry* active_registry = scene->get_registry();
-        entt::entity selected_entity = m_editor_state->temporary.selected_entity;
-        EntityHandle entity(selected_entity, active_registry);
+
+        Node* selected_node = m_editor_state->temporary.selected_node;
 
 		// Laura engine https://github.com/jakubg05/Laura/blob/main/LauraEditor/src/Panels/InspectorPanel/InspectorPanel.cpp
-        if (entity.has_component<TagComponent>()) {
-			std::string& tag = entity.get_component<TagComponent>().tag;
-			char buffer[256];
-			memset(buffer, 0, sizeof(buffer));
-			strcpy(buffer, tag.c_str());
-			ImGui::AlignTextToFramePadding();
-			ImGui::Text(ICON_FA_TAG " Name:"); ImGui::SameLine();
+		std::string name = selected_node->get_name();
+		char buffer[256];
+		memset(buffer, 0, sizeof(buffer));
+		strcpy(buffer, name.c_str());
+		ImGui::AlignTextToFramePadding();
+		ImGui::Text(ICON_FA_TAG "  Name:"); ImGui::SameLine();
 
-			ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x);
-			if (ImGui::InputTextWithHint("##Tag Component", "Entity Name", buffer, sizeof(buffer))) {
-				tag = std::string(buffer);
-			}
+		ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x);
+		if (ImGui::InputTextWithHint("##Name Component", "Node name", buffer, sizeof(buffer))) {
+			name = std::string(buffer);
+			selected_node->set_name(name);
 		}
-
-		if (entity.has_component<IDComponent>()) {
-			GUID guid = entity.get_component<IDComponent>().guid;
-
-			ImGui::AlignTextToFramePadding();
-			ImGui::Text("Guid:"); ImGui::SameLine();
-			ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x);
-			ImGui::Text(guid.string().c_str());
-		}
-		//
-		// */
 
         ImGui::End();
 

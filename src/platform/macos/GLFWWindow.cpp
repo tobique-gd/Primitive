@@ -151,4 +151,9 @@ namespace Primitive {
 
         return { x, y };
     }
+
+    void GLFWWindow::set_cursor_captured(bool captured) {
+        glfwSetInputMode(m_window, GLFW_CURSOR,
+                         captured ? GLFW_CURSOR_DISABLED : GLFW_CURSOR_NORMAL);
+    }
 }

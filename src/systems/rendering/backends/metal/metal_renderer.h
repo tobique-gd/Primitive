@@ -7,6 +7,7 @@
 #include "drivers/metal/metal_device.h"
 #include "imgui.h"
 #include "systems/display/iwindow.h"
+#include "systems/rendering/render_viewport.h"
 #include "systems/rendering/rendering_system.h"
 #include "systems/rendering/rhi/device.h"
 #include "systems/rendering/rhi/texture_2d.h"
@@ -34,11 +35,8 @@ namespace Primitive {
 
         void draw() override;
 
-        std::shared_ptr<Texture2D> get_viewport_texture() override;
-        void set_viewport_size(int width, int height) override;
         void on_window_resize(int width, int height) override;
-        //void render_to_swapchain() override;
-        //
+
         void* get_overlay_render_pass_descriptor() const override;
 
         void render_overlay(
@@ -51,7 +49,14 @@ namespace Primitive {
 
         void* get_native_device() const override;
 
+        RenderInstanceID create_instance(std::shared_ptr<Mesh> mesh,
+                                         const glm::mat4x4 &transform);
 
+        RenderViewportID create_viewport(glm::ivec2 size, int samples) override;
+        void destroy_viewport(RenderViewportID id) override;
+        void viewport_set_size(RenderViewportID id, glm::ivec2 size) override;
+        void viewport_set_view(RenderViewportID id, const RenderView& view) override;
+        std::shared_ptr<Texture2D> viewport_get_texture(RenderViewportID id) override;
 
     private:
         void init_device();
@@ -60,17 +65,15 @@ namespace Primitive {
 
         void create_default_library();
         void create_command_queue();
-        void create_render_pipeline();
-        void send_render_command();
-
         void create_buffers();
 
-        void update_scene_transforms();
-        void update_sky_transforms();
-
+        void render_viewport(RenderViewport& viewport);
+        void update_sky_transforms(const RenderView& view);
+        void update_scene_transforms(const RenderView& view);
 
         struct Impl;
         Impl* metal_backend = nullptr;
 
+        std::shared_ptr<GPUMesh> get_or_upload_mesh(Mesh &mesh);
     };
 }

@@ -156,19 +156,33 @@ namespace Primitive {
 
 
     std::shared_ptr<IRenderPipelineState> MetalDevice::create_mesh_pipeline_state(const RenderPipelineDesc& desc) {
+        auto task_function = static_cast<MTL::Function*>(desc.task_shader);
         auto mesh_function = static_cast<MTL::Function*>(desc.mesh_shader);
         auto fragment_function = static_cast<MTL::Function*>(desc.fragment_shader);
 
         auto* pso_desc = MTL::MeshRenderPipelineDescriptor::alloc()->init();
         pso_desc->setMeshFunction(mesh_function);
         pso_desc->setFragmentFunction(fragment_function);
+
+        pso_desc->setMaxTotalThreadsPerMeshThreadgroup(desc.max_mesh_threads_per_threadgroup);
+        pso_desc->setMeshThreadgroupSizeIsMultipleOfThreadExecutionWidth(
+            desc.mesh_threadgroup_size_is_multiple_of_execution_width
+        );
+
+        if (task_function) {
+            pso_desc->setObjectFunction(task_function);
+            pso_desc->setMaxTotalThreadsPerObjectThreadgroup(desc.max_object_threads_per_threadgroup);
+            pso_desc->setPayloadMemoryLength(desc.payload_memory_length);
+            pso_desc->setObjectThreadgroupSizeIsMultipleOfThreadExecutionWidth(
+                desc.object_threadgroup_size_is_multiple_of_execution_width
+            );
+        } else {
+            pso_desc->setMaxTotalThreadsPerObjectThreadgroup(0);
+        }
+
         pso_desc->colorAttachments()->object(0)->setPixelFormat(static_cast<MTL::PixelFormat>(desc.color_format));
         pso_desc->setRasterSampleCount(desc.sample_count);
         pso_desc->setDepthAttachmentPixelFormat(static_cast<MTL::PixelFormat>(desc.depth_format));
-
-        pso_desc->setMaxTotalThreadsPerMeshThreadgroup(32);
-        pso_desc->setMaxTotalThreadsPerObjectThreadgroup(0);
-        pso_desc->setMeshThreadgroupSizeIsMultipleOfThreadExecutionWidth(true);
 
         NS::Error* error = nullptr;
         MTL::RenderPipelineState* pso = metal_device_->newRenderPipelineState(pso_desc, MTL::PipelineOptionNone, nullptr, &error);
@@ -202,6 +216,4 @@ namespace Primitive {
 
         return std::make_shared<MetalRenderPipelineState>(pso, dss, winding, cull, desc.debug_name);
     };
-
-
 }

@@ -2,13 +2,16 @@
 
 #include "core/events/ievent.h"
 #include "editor/panels/ieditorpanel.h"
+#include "systems/display/iwindow.h"
 #include "systems/rendering/rhi/texture_2d.h"
 #include <memory>
 
 namespace Primitive {
     class ViewportPanel : public IEditorPanel {
         public:
-            ViewportPanel(std::shared_ptr<EditorState> editor_state) : m_editor_state(editor_state) {};
+            ViewportPanel(std::shared_ptr<EditorState> state, std::shared_ptr<IWindow> window)
+                : m_editor_state(std::move(state))
+                , m_window(std::move(window)) {}
             ~ViewportPanel() = default;
             void on_imgui_render() override;
 
@@ -24,5 +27,9 @@ namespace Primitive {
             std::shared_ptr<EditorState> m_editor_state;
             int m_last_viewport_width;
             int m_last_viewport_height;
+
+            std::shared_ptr<IWindow> m_window;
+            bool m_camera_captured = false;
+            bool m_skip_next_delta = false;
     };
 }

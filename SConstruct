@@ -42,6 +42,7 @@ source_files = [
 
     'src/systems/display/display_system.cpp',
     'src/core/guid.cpp',
+    'src/core/log/log.cpp',
 
     'src/core/layers/layer_stack.cpp',
     'editor/layers/editor_layer.cpp',
@@ -50,6 +51,10 @@ source_files = [
     'src/scene/scene_manager.cpp',
     'src/scene/scene.cpp',
     'src/scene/main/node.cpp',
+    'src/scene/3d/node_3d.cpp',
+    'src/scene/3d/camera_3d.cpp',
+    'src/scene/main/viewport.cpp',
+
 
     'editor/panels/viewport_panel.cpp',
     'editor/panels/console_panel.cpp',
@@ -64,6 +69,8 @@ source_files = [
 
     'src/platform/macos/GLFWWindow.cpp',
 
+    'src/systems/rendering/rendering_system.cpp',
+    'src/systems/rendering/render_viewport.cpp',
     'src/systems/rendering/backends/metal/metal_renderer.cpp',
     'src/systems/rendering/passes/scene_render_pass.cpp',
     'src/systems/rendering/passes/sky_pass.cpp',
@@ -79,6 +86,7 @@ source_files = [
 
 
     'src/systems/rendering/shaders/shader_compiler.cpp',
+    'src/systems/rendering/shaders/shader_manager.cpp',
 
     'thirdparty/imgui/imgui.cpp',
     'thirdparty/imgui/imgui_draw.cpp',

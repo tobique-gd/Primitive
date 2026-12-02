@@ -50,6 +50,8 @@ namespace Primitive {
             style.ScrollbarSize = 13.0f;
             style.GrabMinSize = 10.0f;
 
+            style.HoverDelayNormal = 0.75f;
+
             style.WindowRounding = 6.0f;
             style.ChildRounding = 6.0f;
             style.FrameRounding = 6.0f;

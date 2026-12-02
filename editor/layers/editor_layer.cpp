@@ -23,7 +23,7 @@ namespace Primitive {
                             , m_project_manager(project_manager)
                             , m_renderer(renderer)
                             , m_editor_state(std::make_shared<EditorState>())
-                            , m_editor_panels({std::make_unique<ViewportPanel>(m_editor_state),
+                            , m_editor_panels({std::make_unique<ViewportPanel>(m_editor_state, window),
                                 std::make_unique<ConsolePanel>(),
                                 std::make_unique<HierarchyPanel>(m_editor_state, m_project_manager),
                                 std::make_unique<InspectorPanel>(m_editor_state, m_project_manager)})
