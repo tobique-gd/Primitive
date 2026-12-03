@@ -6,4 +6,4 @@ compile_commands.json
 thirdparty/glslang/glslang/build_info.h
 imgui.ini
 .o*
-assets/models
+demo/

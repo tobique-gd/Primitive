@@ -37,7 +37,7 @@ public:
     static bool set_log_file(const std::string& path);
 };
 
-}
+} // namespace Primitive
 
 #define LOG_TRACE(category, ...) ::Primitive::Log::log(::Primitive::LogLevel::Trace, category, __VA_ARGS__)
 #define LOG_INFO(category, ...)  ::Primitive::Log::log(::Primitive::LogLevel::Info,  category, __VA_ARGS__)

@@ -40,6 +40,9 @@ env.Append(
 
 source_files = [
     'editor/editor_main.cpp',
+    'editor/project/editor_meta.cpp',
+    'editor/project/scene_session.cpp',
+
 
     'src/systems/display/display_system.cpp',
     'src/core/guid.cpp',

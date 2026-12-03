@@ -1,6 +1,5 @@
 #include "core/project/project_manager.h"
 #include "core/events/window_events.h"
-#include "core/log/log.h"
 #include "editor/import/resource_importer_scene.h"
 
 #include <iostream>
@@ -57,18 +56,8 @@ namespace Primitive
 
         activate(project_file_path.parent_path(), std::move(project_file));
 
-        EditorSceneFormatImporter imp = EditorSceneFormatImporter(*this);
-        std::filesystem::path p = std::filesystem::path("assets/models/stanford_dragon_split_4.glb");
-        GUID s = imp.import_scene(p);
-
-        get_scene_manager()->set_open_scene_guid(s);
-
         if (m_event_dispatcher)
-        {
-            m_event_dispatcher->dispatch_event(
-                std::make_shared<WindowResizeEvent>(0, 0) // unused params since it maximises after opening
-            );
-        }
+            m_event_dispatcher->dispatch_event(std::make_shared<WindowResizeEvent>(0, 0)); // unused params used as a project opened event
 
         return true;
     }

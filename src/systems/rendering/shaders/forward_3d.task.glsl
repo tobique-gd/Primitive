@@ -51,7 +51,6 @@ void main() {
 
         visible = dot(normalize(cone_apex - camera_position_obj), cone_axis) < bound.cone_cutoff;
     }
-    visible = gid < meshlet_count;
 
     uvec4 ballot = subgroupBallot(visible);
     uint visible_count = subgroupBallotBitCount(ballot);

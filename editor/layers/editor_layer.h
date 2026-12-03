@@ -6,6 +6,7 @@
 #include "editor/editor_state.h"
 #include "editor/panels/ieditorpanel.h"
 #include "editor/panels/launcher_panel.h"
+#include "editor/project/scene_session.h"
 #include "editor/ui/ui_context.h"
 #include "systems/display/iwindow.h"
 #include "editor/panels/viewport_panel.h"
@@ -37,8 +38,15 @@ namespace Primitive {
             std::shared_ptr<EditorState> m_editor_state;
             Launcher m_launcher;
 
+            void track_project_state();
+            bool m_project_was_open = false;
+            std::shared_ptr<SceneSession> m_scene_session;
+
             std::unique_ptr<UIContext> m_ui_context;
             std::array<std::unique_ptr<IEditorPanel>, 4> m_editor_panels;
+
+
+
 
 
 

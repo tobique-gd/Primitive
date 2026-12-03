@@ -3,7 +3,6 @@
 #include "core/events/ieventdispatcher.h"
 #include "core/project/project_file.h"
 #include "scene/scene_manager.h"
-#include "systems/display/iwindow.h"
 
 #include <filesystem>
 #include <memory>
@@ -44,6 +43,7 @@ namespace Primitive
 
         std::shared_ptr<SceneManager> m_scene_manager =
             std::make_shared<SceneManager>();
-        IEventDispatcher* m_event_dispatcher = nullptr;
+        IEventDispatcher *m_event_dispatcher = nullptr;
+
     };
 }

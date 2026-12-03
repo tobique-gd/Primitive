@@ -1,6 +1,7 @@
 #include "editor/import/resource_importer_scene.h"
 #include "assimp/mesh.h"
 
+#include "core/log/log.h"
 #include "glm/ext/vector_float3.hpp"
 #include "scene/3d/geometry_instance_3d.h"
 #include "scene/resources/3d/aabb.h"
@@ -48,12 +49,14 @@ namespace Primitive {
         Assimp::Importer importer;
         const aiScene* imported_scene = importer.ReadFile(path.string(), import_flags);
 
-        if (!imported_scene)
+        if (!imported_scene) {
+            LOG_ERROR("Importer", "Failed to load asset: " + path.string());
             return GUID::INVALID;
+        }
 
         std::span<const aiMesh* const> meshes(imported_scene->mMeshes, imported_scene->mNumMeshes);
 
-        GUID scene_guid = m_project_manager.get_scene_manager()->create_scene();
+        GUID scene_guid = m_project_manager.get_scene_manager()->create_scene(path.stem().string());
         auto scene = m_project_manager.get_scene_manager()->find_scene(scene_guid);
 
         for (const aiMesh* mesh : meshes)
@@ -70,7 +73,6 @@ namespace Primitive {
 
             scene->get_root()->add_child(std::move(geo_instance));
         }
-
         return scene_guid;
     }
 

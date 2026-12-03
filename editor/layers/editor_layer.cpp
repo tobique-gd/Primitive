@@ -1,9 +1,10 @@
 #include "editor/layers/editor_layer.h"
 #include "core/events/event_type.h"
 #include "core/events/ievent.h"
-#include "core/events/window_events.h"
+#include "core/project/project_manager.h"
 #include "editor/import/resource_importer_scene.h"
 #include "editor/panels/inspector_panel.h"
+#include "editor/project/scene_session.h"
 #include "editor/ui/IconsFontAwesome6.h"
 #include "editor/panels/hierarchy_panel.h"
 #include "editor/panels/viewport_panel.h"
@@ -15,7 +16,6 @@
 #include "imgui.h"
 #include "systems/rendering/rendering_system.h"
 
-#include <iostream>
 #include <memory>
 namespace Primitive {
     EditorLayer::EditorLayer(std::shared_ptr<IWindow> window,
@@ -26,7 +26,9 @@ namespace Primitive {
                             , m_renderer(renderer)
                             , m_editor_state(std::make_shared<EditorState>())
                             , m_launcher(m_editor_state, m_project_manager)
-                            , m_editor_panels({std::make_unique<ViewportPanel>(m_editor_state, window),
+                            , m_scene_session(std::make_shared<SceneSession>(*m_project_manager))
+                            , m_editor_panels({
+                                std::make_unique<ViewportPanel>(m_editor_state, m_scene_session, window),
                                 std::make_unique<ConsolePanel>(),
                                 std::make_unique<HierarchyPanel>(m_editor_state, m_project_manager),
                                 std::make_unique<InspectorPanel>(m_editor_state, m_project_manager)})
@@ -46,6 +48,23 @@ namespace Primitive {
         }
     }
 
+    void EditorLayer::track_project_state()
+    {
+        const bool is_open = m_project_manager->is_project_open();
+
+        if (is_open == m_project_was_open)
+            return;
+
+        m_project_was_open = is_open;
+
+        if (is_open)
+            m_scene_session->on_project_opened();
+        else
+            m_scene_session->on_project_closed();
+
+        m_editor_state->temporary.selected_node = nullptr;
+    }
+
     void EditorLayer::on_attach() {
         m_ui_context = std::make_unique<UIContext>(
             std::make_unique<GLFWUIBackend>(),
@@ -57,8 +76,10 @@ namespace Primitive {
         m_ui_context->init(*m_window);
     }
 
-    void EditorLayer::on_detach()
-    {
+    void EditorLayer::on_detach() {
+        if (m_project_was_open)
+            m_scene_session->on_project_closed();
+
         if (m_ui_context) {
             m_ui_context->shutdown();
             m_ui_context.reset();
@@ -66,9 +87,9 @@ namespace Primitive {
     }
 
     void EditorLayer::on_update() {
+        track_project_state();
 
-        void* pass_descriptor =
-                m_renderer->get_overlay_render_pass_descriptor();
+        void* pass_descriptor = m_renderer->get_overlay_render_pass_descriptor();
 
             if (!pass_descriptor)
                 return;
@@ -100,142 +121,186 @@ namespace Primitive {
 
     }
 
+    namespace {
+        constexpr float kItemHeight = 20.0f;
+        constexpr float kBarPaddingY = 8.0f;
+        constexpr float kBarHeight = kItemHeight + kBarPaddingY * 2.0f;
+        constexpr float kPopupMinWidth = 180.0f;
+        constexpr float kPopupRounding = 6.0f;
+        constexpr float kItemRounding = 4.0f;
+        constexpr float kBarEdge = 16.0f;
+        constexpr float kLogoGap = 8.0f;
+        constexpr ImGuiWindowFlags kMainWindowFlags = ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoNavFocus | ImGuiWindowFlags_MenuBar;
 
-    void EditorLayer::create_ui_layer() {
-        ImGuiViewport* viewport = ImGui::GetMainViewport();
+        float frame_pad_y() {
+            return (kBarHeight - ImGui::GetFontSize()) * 0.5f;
+        }
 
-        ImGui::SetNextWindowPos(viewport->WorkPos);
-        ImGui::SetNextWindowSize(viewport->WorkSize);
-        ImGui::SetNextWindowViewport(viewport->ID);
+        bool begin_main_window() {
+            ImGuiViewport* viewport = ImGui::GetMainViewport();
 
-        ImGuiWindowFlags flags =
-            ImGuiWindowFlags_NoTitleBar |
-            ImGuiWindowFlags_NoCollapse |
-            ImGuiWindowFlags_NoResize |
-            ImGuiWindowFlags_NoMove |
-            ImGuiWindowFlags_NoNavFocus |
-            ImGuiWindowFlags_MenuBar;
+            ImGui::SetNextWindowPos(viewport->WorkPos);
+            ImGui::SetNextWindowSize(viewport->WorkSize);
+            ImGui::SetNextWindowViewport(viewport->ID);
 
-
-        const float item_height = 24.0f;
-        const float bar_padding_y = 4.0f;
-        const float bar_height = item_height + bar_padding_y * 2.0f;
-        const float frame_pad_y = (bar_height - ImGui::GetFontSize()) * 0.5f;
-
-        ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(0.0f, 0.0f));
-        ImGui::PushStyleVar(ImGuiStyleVar_WindowBorderSize, 0.0f);
-        ImGui::PushStyleVar(ImGuiStyleVar_WindowRounding, 0.0f);
-        ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(8.0f, frame_pad_y));
-
-        ImGui::PushStyleColor(ImGuiCol_WindowBg, UIColors::background);
-        ImGui::PushStyleColor(ImGuiCol_MenuBarBg, UIColors::background);
-
-        bool visible = ImGui::Begin("Main", nullptr, flags);
-
-        ImGui::PopStyleColor(2);
-        ImGui::PopStyleVar(4);
-
-        if (visible && ImGui::BeginMenuBar()) {
-            const float bar_top = ImGui::GetCursorPosY();
-            const float menu_bar_w = ImGui::GetWindowWidth();
-            const float text_h = ImGui::GetTextLineHeight();
-            const float item_y = bar_top + bar_padding_y;
-
-            ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(8.0f, frame_pad_y));
-            ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(4.0f, 0.0f));
             ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(0.0f, 0.0f));
-            ImGui::PushStyleVar(ImGuiStyleVar_MenuItemRounding, 0.0f);
+            ImGui::PushStyleVar(ImGuiStyleVar_WindowBorderSize, 0.0f);
+            ImGui::PushStyleVar(ImGuiStyleVar_WindowRounding, 0.0f);
+            ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(8.0f, frame_pad_y()));
+            ImGui::PushStyleColor(ImGuiCol_WindowBg, UIColors::background);
+            ImGui::PushStyleColor(ImGuiCol_MenuBarBg, UIColors::background);
 
+            bool visible = ImGui::Begin("Main", nullptr, kMainWindowFlags);
+
+            ImGui::PopStyleColor(2);
+            ImGui::PopStyleVar(4);
+
+            return visible;
+        }
+
+        bool begin_top_menu(const char* label, float bar_top) {
+            ImGui::SetCursorPosY(bar_top);
+            ImGui::AlignTextToFramePadding();
+            ImGui::SetNextWindowSizeConstraints(ImVec2(kPopupMinWidth, 0.0f), ImVec2(FLT_MAX, FLT_MAX));
+
+            ImVec4 border = UIColors::text;
+            border.w = 0.12f;
+
+            ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(4.0f, kBarHeight - ImGui::GetTextLineHeight()));
+            ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(4.0f, 4.0f));
+            ImGui::PushStyleVar(ImGuiStyleVar_PopupRounding, kPopupRounding);
+            ImGui::PushStyleVar(ImGuiStyleVar_PopupBorderSize, 1.0f);
+            ImGui::PushStyleColor(ImGuiCol_PopupBg, UIColors::panel);
+            ImGui::PushStyleColor(ImGuiCol_Border, border);
+
+            bool open = ImGui::BeginMenu(label);
+
+            ImGui::PopStyleColor(2);
+            ImGui::PopStyleVar(4);
+
+            if (!open) return false;
+
+            ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(8.0f, 6.0f));
+            ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(8.0f, 4.0f));
+            ImGui::PushStyleVar(ImGuiStyleVar_MenuItemRounding, kItemRounding);
+            ImGui::PushStyleColor(ImGuiCol_Text, UIColors::text);
+            ImGui::PushStyleColor(ImGuiCol_TextDisabled, UIColors::text_disabled);
+
+            return true;
+        }
+
+        void end_top_menu() {
+            ImGui::PopStyleColor(2);
+            ImGui::PopStyleVar(3);
+            ImGui::EndMenu();
+        }
+
+        void draw_logo(float item_y) {
+            ImGui::SetCursorPosY(item_y);
+
+            ImGui::PushStyleVar(ImGuiStyleVar_FrameRounding, kItemRounding);
+            ImGui::PushStyleColor(ImGuiCol_Button, UIColors::content);
+            ImGui::PushStyleColor(ImGuiCol_ButtonHovered, UIColors::button_hover);
+            ImGui::PushStyleColor(ImGuiCol_ButtonActive, UIColors::button_active);
+            ImGui::Button("L", ImVec2(kItemHeight, kItemHeight));
+            ImGui::PopStyleColor(3);
+            ImGui::PopStyleVar();
+
+            ImGui::SameLine(0.0f, kLogoGap);
+        }
+
+        ImVec4 play_icon_color(bool hovered, bool active) {
+            if (active) return UIColors::text;
+            if (hovered) return ImLerp(UIColors::text_disabled, UIColors::text, 0.5f);
+            return UIColors::text_disabled;
+        }
+
+        bool draw_play_button(float bar_width, float item_y) {
+            const char* icon = ICON_FA_PLAY;
+            const ImVec2 button_size(32.0f, kItemHeight);
+
+            ImGui::SetCursorPos(ImVec2((bar_width - button_size.x) * 0.5f, item_y));
+
+            ImGui::PushStyleColor(ImGuiCol_Button, UIColors::transparent);
+            ImGui::PushStyleColor(ImGuiCol_ButtonHovered, UIColors::transparent);
+            ImGui::PushStyleColor(ImGuiCol_ButtonActive, UIColors::transparent);
+            bool clicked = ImGui::Button("##Play", button_size);
+            ImGui::PopStyleColor(3);
+
+            const ImVec4 color = play_icon_color(ImGui::IsItemHovered(), ImGui::IsItemActive());
+            const ImVec2 icon_size = ImGui::CalcTextSize(icon);
+            const ImVec2 rect_min = ImGui::GetItemRectMin();
+            const ImVec2 icon_pos(rect_min.x + (button_size.x - icon_size.x) * 0.5f, rect_min.y + (button_size.y - icon_size.y) * 0.5f);
+            ImGui::GetWindowDrawList()->AddText(icon_pos, ImGui::ColorConvertFloat4ToU32(color), icon);
+
+            return clicked;
+        }
+
+        void draw_breadcrumb(float bar_top, float bar_width) {
+            const char* project = "Project Name";
+            const char* separator = "  /  ";
+            const char* scene = "Scene 8";
+
+            const float project_w = ImGui::CalcTextSize(project).x;
+            const float separator_w = ImGui::CalcTextSize(separator).x;
+            const float scene_w = ImGui::CalcTextSize(scene).x;
+            const float total_w = project_w + separator_w + scene_w;
+
+            const ImVec2 win_pos = ImGui::GetWindowPos();
+            const float x = win_pos.x + bar_width - total_w - kBarEdge;
+            const float y = win_pos.y + bar_top + (kBarHeight - ImGui::GetTextLineHeight()) * 0.5f;
+
+            const ImU32 dim = ImGui::ColorConvertFloat4ToU32(UIColors::text_disabled);
+            const ImU32 bright = ImGui::ColorConvertFloat4ToU32(UIColors::text);
+
+            ImDrawList* draw_list = ImGui::GetWindowDrawList();
+            draw_list->AddText(ImVec2(x, y), dim, project);
+            draw_list->AddText(ImVec2(x + project_w, y), dim, separator);
+            draw_list->AddText(ImVec2(x + project_w + separator_w, y), bright, scene);
+        }
+
+        void draw_menu_bar() {
+            if (!ImGui::BeginMenuBar()) return;
+
+            const float bar_top = ImGui::GetCursorPosY();
+            const float bar_width = ImGui::GetWindowWidth();
+            const float item_y = bar_top + kBarPaddingY;
+
+            ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(8.0f, frame_pad_y()));
+            ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(4.0f, 0.0f));
             ImGui::PushStyleColor(ImGuiCol_Text, UIColors::text_disabled);
             ImGui::PushStyleColor(ImGuiCol_Header, UIColors::selection);
             ImGui::PushStyleColor(ImGuiCol_HeaderHovered, UIColors::panel_hover);
             ImGui::PushStyleColor(ImGuiCol_HeaderActive, UIColors::selection);
 
-            auto begin_top_menu = [&](const char* label) {
-                ImGui::SetCursorPosY(bar_top);
-                ImGui::AlignTextToFramePadding();
-                ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(4.0f, bar_height - text_h));
-                bool open = ImGui::BeginMenu(label);
-                ImGui::PopStyleVar();
-                return open;
-            };
+            draw_logo(item_y);
 
-            ImGui::SetCursorPosY(item_y);
-            ImGui::Button("L", ImVec2(20.0f, 20.0f));
-
-            if (begin_top_menu("Scene")) {
-                ImGui::PushStyleColor(ImGuiCol_Text, UIColors::text);
-                if (ImGui::MenuItem("New Scene")) {
-                }
-                if (ImGui::MenuItem("Open Scene")) {
-                }
-                ImGui::PopStyleColor();
-                ImGui::EndMenu();
-            }
-            if (begin_top_menu("Project"))   { ImGui::EndMenu(); }
-            if (begin_top_menu("View"))   { ImGui::EndMenu(); }
-            if (begin_top_menu("Window")) { ImGui::EndMenu(); }
-
-            const char* icon = ICON_FA_PLAY;
-            const ImVec2 button_size(32.0f, item_height);
-
-            ImGui::SetCursorPos(ImVec2((menu_bar_w - button_size.x) * 0.5f, item_y));
-
-            ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0, 0, 0, 0));
-            ImGui::PushStyleColor(ImGuiCol_ButtonHovered, ImVec4(0, 0, 0, 0));
-            ImGui::PushStyleColor(ImGuiCol_ButtonActive, ImVec4(0, 0, 0, 0));
-            bool clicked = ImGui::Button("##Play", button_size);
-            ImGui::PopStyleColor(3);
-
-            const bool hovered = ImGui::IsItemHovered();
-            const bool active  = ImGui::IsItemActive();
-
-            ImVec4 icon_color = UIColors::text_disabled;
-            if (active) {
-                icon_color = UIColors::text;
-            } else if (hovered) {
-                const float t = 0.5f;
-                icon_color = ImVec4(
-                    UIColors::text_disabled.x + (UIColors::text.x - UIColors::text_disabled.x) * t,
-                    UIColors::text_disabled.y + (UIColors::text.y - UIColors::text_disabled.y) * t,
-                    UIColors::text_disabled.z + (UIColors::text.z - UIColors::text_disabled.z) * t,
-                    UIColors::text_disabled.w + (UIColors::text.w - UIColors::text_disabled.w) * t
-                );
+            if (begin_top_menu("Scene", bar_top)) {
+                ImGui::MenuItem("New Scene");
+                ImGui::MenuItem("Open Scene");
+                end_top_menu();
             }
 
-            const ImVec2 icon_size = ImGui::CalcTextSize(icon);
-            const ImVec2 rect_min  = ImGui::GetItemRectMin();
-            ImGui::GetWindowDrawList()->AddText(
-                ImVec2(rect_min.x + (button_size.x - icon_size.x) * 0.5f,
-                       rect_min.y + (button_size.y - icon_size.y) * 0.5f),
-                ImGui::ColorConvertFloat4ToU32(icon_color),
-                icon
-            );
+            if (begin_top_menu("Project", bar_top)) end_top_menu();
+            if (begin_top_menu("View", bar_top)) end_top_menu();
+            if (begin_top_menu("Window", bar_top)) end_top_menu();
 
-            if (clicked) {
-            }
-
-            const char* breadcrumb = "Project Name > Scene 8";
-            const ImVec2 bc_size = ImGui::CalcTextSize(breadcrumb);
-            const ImVec2 win_pos = ImGui::GetWindowPos();
-            ImGui::GetWindowDrawList()->AddText(
-                ImVec2(win_pos.x + menu_bar_w - bc_size.x - 16.0f,
-                       win_pos.y + bar_top + (bar_height - bc_size.y) * 0.5f),
-                ImGui::ColorConvertFloat4ToU32(UIColors::text_disabled),
-                breadcrumb
-            );
+            draw_play_button(bar_width, item_y);
+            draw_breadcrumb(bar_top, bar_width);
 
             ImGui::PopStyleColor(4);
-            ImGui::PopStyleVar(4);
+            ImGui::PopStyleVar(2);
 
             ImGui::EndMenuBar();
         }
+    }
 
-        ImGui::DockSpace(
-            ImGui::GetID("Dockspace"),
-            ImVec2(0.0f, 0.0f),
-            ImGuiDockNodeFlags_PassthruCentralNode
-        );
+    void EditorLayer::create_ui_layer() {
+        bool visible = begin_main_window();
+
+        if (visible) draw_menu_bar();
+
+        ImGui::DockSpace(ImGui::GetID("Dockspace"), ImVec2(0.0f, 0.0f), ImGuiDockNodeFlags_PassthruCentralNode);
 
         ImGui::End();
     }
