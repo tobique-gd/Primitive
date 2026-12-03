@@ -7,7 +7,7 @@ namespace Primitive {
     struct UIColors {
 
         static inline const ImVec4 background        = ImVec4(0.03f, 0.03f, 0.04f, 1.00f);
-        static inline const ImVec4 background_tp     = ImVec4(0.03f, 0.03f, 0.04f, 0.3f);
+        static inline const ImVec4 background_tp     = ImVec4(0.03f, 0.03f, 0.04f, 0.45f);
         static inline const ImVec4 panel             = ImVec4(0.09f, 0.09f, 0.10f, 1.00f);
         static inline const ImVec4 content           = ImVec4(0.12f, 0.12f, 0.13f, 1.00f);
         static inline const ImVec4 input             = ImVec4(0.06f, 0.06f, 0.07f, 1.00f);
